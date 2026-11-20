@@ -1,95 +1,62 @@
-# Omawrite
+# Nimble
 
-A dead-simple Markdown writing app built with Qt Quick and C++ that automatically follows system dark/light mode.
+A minimal Linux notes app. Write Markdown, browse notes by date, search by title or body, and sync across devices when you choose.
 
-<img width="2948" height="3227" alt="screenshot-2026-06-23_15-24-08" src="https://github.com/user-attachments/assets/4e930c0d-edda-4046-b444-a59eff523329" />
-<img width="2948" height="3227" alt="screenshot-2026-06-23_15-23-23" src="https://github.com/user-attachments/assets/8ced7c26-961b-4ded-b263-84403001a951" />
-
-
-## Install
-
-Install via the Omarchy Package Repository via the `omawrite` package. It's installed by default in new installations of Omarchy (from Quattro forward).
-
-## Command line
-
-`omawrite` opens an empty document and `omawrite FILE` opens a Markdown file.
-`omawrite --help` and `omawrite --version` answer in the terminal without opening a window.
-
-## Shortcuts
-
-- `Ctrl+S` saves. Unsaved documents use the XDG desktop portal file picker.
-- `Ctrl+Shift+S` saves as.
-- `Ctrl+O` opens a Markdown file through the portal picker.
-- `Ctrl+P` opens the system print dialog.
-- `Ctrl+N` opens a new Omawrite window.
-- `Ctrl+Z`, `Ctrl+Shift+Z`, and `Ctrl+Y` handle undo and redo.
-- `Super+F` toggles fullscreen. Qt maps this key as `Meta+F`.
-- `Ctrl+F` searches the document. Use `Enter` or `Ctrl+G` for the next match and `Shift+Enter` for the previous match.
-- `Ctrl+H` opens find and replace.
-- `Ctrl+B`, `Ctrl+I`, and `Ctrl+Shift+X` toggle bold, italic, and strikethrough Markdown. `Ctrl+K` inserts a link.
-- `Ctrl+=` and `Ctrl+-` change the text size, `Ctrl+0` returns to the default.
-  `Ctrl+scroll` does the same.
-- `Ctrl+Shift+C` copies the rendered document as HTML, with plain text as a fallback.
-- `Ctrl+?`, `Ctrl+/`, or `F1` shows the keyboard shortcut reference.
-- In the unsaved-changes dialog, `Alt+C`, `Alt+D`, and `Alt+S` choose Cancel,
-  Discard, and Save.
-
-Once a document has been saved to a file, edits are auto-saved to that file a
-moment after you stop typing, so `Ctrl+S` is rarely needed. Untitled drafts are
-never auto-saved — they wait for an explicit save so Omawrite never picks a file
-name for you. Unsaved drafts are recovered after an abnormal exit. Omawrite also
-watches open files and warns before an external change can replace local work;
-auto-save pauses until you reload, keep your version, or save. A recovered draft
-is never auto-saved over its file — save it to keep it.
-
-The font button in the footer picks the writing font from any installed text font,
-and Omawrite remembers the choice. IBM Plex Mono is the default.
-
-Text follows the desktop text size — `omarchy display text size`, or GNOME's
-`text-scaling-factor` — and re-flows without a restart. The default of 12px leaves
-Omawrite at the size it is designed around; larger and smaller sizes scale from there.
-`Ctrl+=`, `Ctrl+-`, and `Ctrl+scroll` set your own size on top of that, from 50% to
-300% in browser-sized steps. It is remembered for the next window you open.
-
-## Requirements
-
-- Qt 6: `qt6-base` and `qt6-declarative` (which includes Qt Quick Controls)
-- `xdg-desktop-portal` and a portal backend
-
-The IBM Plex Mono font is bundled under the SIL Open Font License 1.1; see
-`fonts/OFL.txt`. The font is copyright IBM Corp.
-
-## Build and install
-
-For a local build, install the Qt requirements above, a C++17 compiler such as
-`gcc`, and `make`. The build scripts use `qmake6` (or `qmake`), and the tests use
-QtTest; both ship in `qt6-base`.
+## Run
 
 ```sh
 ./bin/build
-./bin/test
-./build/omawrite
+./bin/run
 ```
 
-`bin/test` runs the Qt test suite with the offscreen platform, so it does not
-require an active graphical session. To open a file with the local build:
+The first launch through `bin/run` uses `data/vault/` in this project. **Folder** in the library can choose an empty folder or an existing Nimble vault; that choice is remembered. Use `NIMBLE_VAULT=/absolute/path ./bin/run` to override it. The installed executable defaults to `Documents/Nimble` on first launch.
 
-```sh
-./build/omawrite path/to/document.md
-```
+Build with a C++17 compiler, qmake6, make, and Qt 6 with Quick Controls, Quick Dialogs, and the SQLite driver with FTS5. Nimble uses the XDG desktop portal for desktop integration and Git for optional sync.
 
-On Arch Linux or Omarchy, install `base-devel` for the packaging tools, then
-build and install the package:
+The default fonts are Geist for controls and Geist Mono for writing. Use the font picker to change the writing font.
 
-```sh
-./bin/install
-```
+## Writing and dates
 
-This runs the local build and `makepkg -fsi`, which installs the package through
-pacman and may ask for authentication. To build a package archive for inspection
-without installing it:
+- Press `Ctrl+N` to open the library and focus the new-note title. Press `Ctrl+L` to toggle the library and calendar.
+- Choose a date, enter a title, then press **+** or Enter. You can create several notes on the same day, including past dates.
+- Click the month/year heading to jump to another month or year. **Today** returns to the current local date. Dots mark dates with notes.
+- Press `Ctrl+F` to find text in the open note. Library search checks titles and bodies. Use **All notes** to remove the date filter.
+- Press `Ctrl+S` to save or `Ctrl+O` to open a Markdown file. Press `F1` for all editor shortcuts.
 
-```sh
-cd pkgbuild
-makepkg -f
-```
+Named files autosave after a short pause. Scratch documents need a first save. A note's first line supplies its library title. Its calendar date is independent of when you last edited it.
+
+Open **⋯ → Change date** beside a note in the library, enter the new date as `YYYY-MM-DD`, and save. The note keeps its ID. To remove it from the calendar and regular search, choose **⋯ → Move to trash**. Open **Trash** in the library and click **Restore** beside the note to return it to its last assigned date.
+
+## Sync
+
+Git keeps snapshots, called commits, in your vault. The remote is the shared repository your devices connect to. When you click **Sync**, Nimble records local changes in a commit, fetches the remote's `main` branch, combines changes, and pushes the result. Active and trashed Markdown travel with the vault. Keep unrelated files outside that folder.
+
+1. On your first device, create an empty private repository with a Git host. Set up Git authentication on each device using an SSH key available to your SSH agent or an HTTPS credential helper. Run `git ls-remote REPOSITORY_URL` in a terminal to check access. An empty repository can return no output. Nimble uses those credentials without prompting.
+2. In Nimble, open the notes library with `Ctrl+L`. Choose **Sync**, enter the repository's SSH or HTTPS URL, and click **Sync**. That saves the URL and syncs the current vault.
+3. After the first sync, clone your notes repository on each other device with `git clone --branch main REPOSITORY_URL DESTINATION_FOLDER`. In Nimble, choose **Folder** and select the clone. Open **Sync**, enter the clone's exact URL, and click **Sync**. To check that URL, run `git -C DESTINATION_FOLDER remote get-url origin`.
+
+Run Git commands in the personal vault folder. The Nimble source checkout has its own Git history. Your Git host can read the Markdown and its history.
+
+### If sync stops
+
+A connection failure leaves the notes and any new commit on the device. Retry once connected. If changes conflict, Nimble aborts the merge and leaves both histories locally. It uses ordinary Git pushes.
+
+To resolve a conflict, close Nimble and open a terminal in the vault. Run `git merge --no-commit --allow-unrelated-histories FETCH_HEAD` to bring back the just-fetched changes, then `git status` to see what needs attention. Edit the Markdown to keep the text you want, and keep one path per note ID. Run `git add -A` to stage your resolution, then `git commit -m "Resolve note conflict"` to record it. Reopen Nimble and sync. While resolving a merge, `git merge --abort` returns you to the local version and keeps the fetched history.
+
+If Git asks for your identity during a manual commit, set `git config user.name "Your Name"` and `git config user.email "you@example.com"` in the vault. This labels the commit.
+
+## Back up and restore
+
+Save any outstanding edits and close Nimble. Copy the whole vault folder to a new backup location. Include hidden files such as `.nimble-vault` and `.git` if present, along with `notes/` and `trash/`. For example, `cp -a -- "$VAULT" "$BACKUP"` copies the folder to a backup path that does not exist yet. The copy includes saved Markdown that you haven't synced.
+
+To restore, copy the backup to a fresh folder, then select it with **Folder** in the notes library. Open a note from that folder and check **Trash**. Nimble rebuilds search from the copied files. If you want to resume syncing, enter the remote URL again for the restored folder.
+
+## Storage
+
+Nimble stores notes as Markdown. SQLite FTS5 keeps a rebuildable search index on each device. The library displays up to 300 results and indexes files up to 2 MiB. External Markdown files opened with `Ctrl+O` stay in their original locations.
+
+## Attribution
+
+[OmaWrite](https://github.com/omacom/omawrite) inspired Nimble's writing experience. Nimble builds on the original editor under the [MIT license](LICENSE).
+
+The bundled fonts come with separate notices. [Geist and Geist Mono](fonts/geist/OFL.txt) · [IBM Plex Mono](fonts/OFL.txt)
