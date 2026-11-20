@@ -14,7 +14,7 @@
 #include "cli.h"
 #include "systemtheme.h"
 
-#define OMAWRITE_VERSION "0.7.2"
+#define OMAWRITE_VERSION "0.1.0"
 
 int main(int argc, char *argv[]) {
     // Answered before the application exists, so they need no display.
@@ -30,17 +30,19 @@ int main(int argc, char *argv[]) {
         qputenv("QT_QPA_PLATFORMTHEME", "xdgdesktopportal");
 
     QApplication app(argc, argv);
-    app.setApplicationName(QStringLiteral("omawrite"));
+    app.setApplicationName(QStringLiteral("nimble"));
     app.setApplicationVersion(QStringLiteral(OMAWRITE_VERSION));
-    app.setDesktopFileName(QStringLiteral("omawrite"));
-    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("omawrite")));
+    app.setDesktopFileName(QStringLiteral("nimble"));
+    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("nimble")));
 
+    QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/Geist.ttf"));
+    QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/GeistMono.ttf"));
     QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/IBMPlexMono-Regular.ttf"));
     QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/IBMPlexMono-Italic.ttf"));
     QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/IBMPlexMono-Bold.ttf"));
     QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/IBMPlexMono-BoldItalic.ttf"));
-    app.setOrganizationName(QStringLiteral("Omacom"));
-    app.setOrganizationDomain(QStringLiteral("omacom.io"));
+    app.setOrganizationName(QStringLiteral("Nimble"));
+    app.setOrganizationDomain(QStringLiteral("nimble.local"));
 
     QQuickStyle::setStyle(QStringLiteral("Material"));
 
@@ -52,7 +54,7 @@ int main(int argc, char *argv[]) {
 
     // Carry the text scale into the default font, so the chrome that inherits
     // it (dialog titles, buttons) grows along with the writing area.
-    const QFont interfaceFont(QStringLiteral("IBM Plex Mono"));
+    const QFont interfaceFont(QStringLiteral("Geist"));
     const qreal basePointSize = interfaceFont.pointSizeF() > 0
         ? interfaceFont.pointSizeF()
         : app.font().pointSizeF();
@@ -83,7 +85,7 @@ int main(int argc, char *argv[]) {
 
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty()) {
-        qCritical() << "Could not load the Omawrite interface; resource available:"
+        qCritical() << "Could not load the Nimble interface; resource available:"
                     << QFile::exists(QStringLiteral(":/Main.qml"));
         return -1;
     }

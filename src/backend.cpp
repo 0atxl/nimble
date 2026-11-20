@@ -325,7 +325,7 @@ void Backend::open(const QUrl &url) {
     watchCurrentFile();
     setModified(false);
     if (savesUnchanged(raw)) {
-        setStatus(QStringLiteral("Opened %1").arg(fileName()));
+        setStatus(QString());
     } else {
         // Saving writes UTF-8 with plain line endings, which would change
         // bytes this file holds. Leave that to an explicit save.
@@ -388,7 +388,7 @@ void Backend::openOrStartFile(const QUrl &requestedUrl) {
     setFileUrl(url);
     watchCurrentFile();
     setModified(false);
-    setStatus(QStringLiteral("New file %1").arg(fileName()));
+    setStatus(QString());
 }
 
 void Backend::reloadFromDisk() {
@@ -535,13 +535,10 @@ bool Backend::editorTextChanged() {
     if (baselineKnown && text == baseline) {
         setModified(false);
         clearRecovery();
-        if (m_hasKnownFileContents)
-            setStatus(QStringLiteral("Saved %1").arg(fileName()));
-        else
-            setStatus(QString());
+        setStatus(QString());
     } else {
         setModified(true);
-        setStatus(QStringLiteral("Unsaved"));
+        setStatus(QString());
         scheduleRecovery();
         scheduleAutoSave();
     }
@@ -741,7 +738,7 @@ void Backend::saveWindowGeometry(int x, int y, int width, int height, bool maxim
 }
 
 QString Backend::defaultEditorFont() {
-    return QStringLiteral("IBM Plex Mono");
+    return QStringLiteral("Geist Mono");
 }
 
 void Backend::setEditorFont(const QString &family) {
@@ -877,7 +874,7 @@ void Backend::saveTo(const QUrl &url) {
     QSettings().setValue(lastSaveDirectorySetting,
                          QFileInfo(url.toLocalFile()).absolutePath());
     setModified(false);
-    setStatus(QStringLiteral("Saved %1").arg(fileName()));
+    setStatus(QString());
     clearRecovery();
     emit saveSucceeded();
 }

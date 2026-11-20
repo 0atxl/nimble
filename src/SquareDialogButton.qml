@@ -25,7 +25,7 @@ Button {
         color: control.labelColor
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
-        font.family: "IBM Plex Mono"
+        font.family: "Geist"
         font.pixelSize: Math.round(12 * control.textScale)
     }
 

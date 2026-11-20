@@ -4,6 +4,7 @@ import QtQuick.Controls.Material
 import QtQuick.Dialogs as Dialogs
 import QtQuick.Layouts
 import QtQuick.Window
+import QtCore
 import "EditorMutations.js" as EditorMutations
 
 ApplicationWindow {
@@ -13,12 +14,17 @@ ApplicationWindow {
     minimumWidth: 720
     minimumHeight: 520
     visible: true
-    title: (backend.modified ? "* " : "") + backend.fileName + " - Omawrite"
+    font.family: "Geist"
+    title: (backend.modified ? "* " : "") + (editor.text.split("\n")[0].replace(/^#+\s*/, "").slice(0, 70) || "Untitled") + " - Nimble"
+    property bool focusMode: preferences.focusMode
+    property bool showStatus: false
+    Timer { id: statusExpiry; interval: 3500; onTriggered: win.showStatus = false }
+    Settings { id: preferences; property bool focusMode: false }
 
     readonly property bool darkMode: backend.darkMode
     readonly property color pageColor: backend.themeBackground
     readonly property color textColor: backend.themeForeground
-    readonly property color mutedColor: darkMode ? "#909191" : "#aeb1b5"
+    readonly property color mutedColor: darkMode ? "#909191" : "#6b6d70"
     readonly property color selectionFill: backend.themeSelection
     readonly property color selectionTextColor: backend.themeSelectionForeground
     // The desktop's text size knob (GNOME's text-scaling-factor, which
@@ -26,7 +32,7 @@ ApplicationWindow {
     // the app at the sizes it was designed around, times the user's own
     // text size set with Ctrl+= / Ctrl+- / Ctrl+wheel.
     readonly property real textScale: backend.textScale
-    readonly property int editorFontPixelSize: scaledSize(20)
+    readonly property int editorFontPixelSize: scaledSize(18)
     readonly property int footerHeight: scaledSize(32)
     // Never wider than the Flickable's viewport, whatever the floor asks for:
     // a tiling compositor can resize the window below its minimum width.
@@ -79,6 +85,10 @@ ApplicationWindow {
         }
     }
 
+    Shortcut {
+        sequence: "Ctrl+Shift+F"
+        onActivated: { win.focusMode = !win.focusMode; preferences.focusMode = win.focusMode; }
+    }
     FontMetrics {
         id: writerFontMetrics
         font.family: backend.editorFont
@@ -320,6 +330,8 @@ ApplicationWindow {
             win.awaitingPendingSave = false;
             win.pendingAction = "";
         }
+
+        function onStatusChanged() { win.showStatus = true; statusExpiry.restart(); }
 
         function onExternalChangeDetected(deleted, locallyModified) {
             externalChangeDialog.deleted = deleted;
@@ -978,17 +990,6 @@ ApplicationWindow {
                         win.updateSearch(false);
                 }
 
-                Text {
-                    anchors.left: parent.left
-                    anchors.top: parent.top
-                    text: "# Start writing"
-                    visible: editor.length === 0 && !editor.activeFocus
-                    color: win.mutedColor
-                    font.family: editor.font.family
-                    font.pixelSize: editor.font.pixelSize
-                    font.weight: editor.font.weight
-                }
-
                 property string hoveredLinkUrl: ""
                 property real linkHoverX: 0
                 property real linkHoverY: 0
@@ -1052,6 +1053,7 @@ ApplicationWindow {
 
         Row {
             id: footerStatus
+            visible: !win.focusMode
             anchors.left: parent.left
             anchors.bottom: parent.bottom
             anchors.leftMargin: 12
@@ -1087,9 +1089,9 @@ ApplicationWindow {
             Label {
                 text: backend.status
                 color: win.mutedColor
-                font.family: "IBM Plex Mono"
+                font.family: "Geist Mono"
                 font.pixelSize: win.scaledSize(11)
-                visible: text !== ""
+                visible: text !== "" && win.showStatus
                 elide: Text.ElideRight
                 width: Math.min(360, win.width / 3)
                 height: win.scaledSize(16)
@@ -1109,7 +1111,7 @@ ApplicationWindow {
             maximumHeight: Math.min(win.scaledSize(440), win.height - 80)
             fonts: backend.availableFonts
             currentFont: backend.editorFont
-            defaultFont: "IBM Plex Mono"
+            defaultFont: "Geist Mono"
             darkMode: win.darkMode
             textScale: win.textScale
             textColor: win.textColor
@@ -1125,9 +1127,10 @@ ApplicationWindow {
             anchors.rightMargin: 12
             anchors.bottomMargin: 10
             text: backend.wordCount + (backend.wordCount === 1 ? " Word" : " Words")
+            visible: !win.focusMode
             color: win.mutedColor
             opacity: 0.75
-            font.family: "IBM Plex Mono"
+            font.family: "Geist Mono"
             font.pixelSize: win.scaledSize(11)
         }
 

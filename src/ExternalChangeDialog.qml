@@ -52,7 +52,7 @@ Dialog {
         Label {
             text: root.deleted ? "File removed" : "File changed"
             color: root.strongTextColor
-            font.family: "IBM Plex Mono"
+            font.family: "Geist"
             font.pixelSize: Math.round(16 * root.textScale)
             font.bold: true
         }
@@ -66,7 +66,7 @@ Dialog {
                    : "This file changed outside Omawrite.")
             color: root.textColor
             wrapMode: Text.Wrap
-            font.family: "IBM Plex Mono"
+            font.family: "Geist"
             font.pixelSize: Math.round(13 * root.textScale)
         }
     }
