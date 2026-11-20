@@ -23,8 +23,12 @@ public:
     bool syncing() const { return m_syncing; }
     Q_INVOKABLE bool useFolder(const QUrl &url);
     Q_INVOKABLE QUrl createNote(const QString &date, const QString &title);
+    QUrl moveNote(const QUrl &url, const QString &date);
+    QUrl trashNote(const QUrl &url);
+    Q_INVOKABLE bool restoreNote(const QUrl &url);
+    QUrl relocatedNote(const QUrl &url) const;
     Q_INVOKABLE void refresh();
-    Q_INVOKABLE void search(const QString &query, const QString &date = QString());
+    Q_INVOKABLE void search(const QString &query, const QString &date = QString(), bool trash = false);
     Q_INVOKABLE bool setRemote(const QString &remote);
     Q_INVOKABLE void sync();
     Q_INVOKABLE QString today() const;
@@ -39,6 +43,8 @@ private:
     friend class Backend;
     void report(const QString &message);
     QString writeLockPath() const;
+    QString relativeNotePath(const QUrl &url) const;
+    QUrl relocateNote(const QUrl &url, const QString &sourceArea, const QString &targetArea, const QString &date);
     QString settingsKey() const;
     QString m_path;
     QString m_message;
@@ -47,6 +53,7 @@ private:
     QVariantList m_notes;
     QString m_query;
     QString m_date;
+    bool m_searchTrash = false;
     bool m_syncing = false;
     QFutureWatcher<QString> m_syncWatcher;
 };

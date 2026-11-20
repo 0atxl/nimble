@@ -103,7 +103,8 @@ int main(int argc, char *argv[]) {
         backend.openOrStartFile(QUrl::fromLocalFile(args.at(1)));
     else if (!backend.modified()) {
         const QUrl last(QSettings().value("lastNote").toUrl());
-        if (backend.vault()->contains(last)) backend.open(last);
+        const QUrl note = backend.vault()->contains(last) ? last : backend.vault()->relocatedNote(last);
+        if (backend.vault()->contains(note)) backend.open(note);
         else if (!backend.vault()->notes().isEmpty()) backend.open(backend.vault()->notes().first().toMap().value("url").toUrl());
     }
     QObject::connect(&backend, &Backend::fileUrlChanged, &app, [&backend] {

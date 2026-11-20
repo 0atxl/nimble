@@ -350,10 +350,49 @@ bool Backend::prepareVaultNoteChange(const QUrl &url) {
     return false;
 }
 
+bool Backend::moveVaultNote(const QUrl &url, const QString &date) {
+    const bool current = isCurrentNote(url);
+    if (!prepareVaultNoteChange(url)) return false;
+    const QUrl destination = m_vault->moveNote(url, date);
+    if (destination.isEmpty()) return false;
+    if (current && destination != m_fileUrl) {
+        setFileUrl(destination);
+        watchCurrentFile();
+        if (m_hasKnownFileContents && !diskMatchesKnownContents())
+            reportExternalChange(!QFileInfo::exists(destination.toLocalFile()));
+    }
+    return true;
+}
+
+bool Backend::trashVaultNote(const QUrl &url) {
+    const bool current = isCurrentNote(url);
+    if (!prepareVaultNoteChange(url) || m_vault->trashNote(url).isEmpty()) return false;
+    if (current) clearTrashedNote();
+    return true;
+}
+
+void Backend::clearTrashedNote() {
+    unwatchFiles();
+    m_autoSaveTimer.stop();
+    m_autoSaveSuspended = false;
+    loadDocumentText({});
+    clearRecovery();
+    setKnownFileContents({}, false);
+    setFileUrl({});
+    setModified(false);
+    setStatus({});
+}
+
 void Backend::reopenSyncedNote() {
     if (m_modified) return;
-    if (m_vault->contains(m_fileUrl)) reloadFromDisk();
-    else reportExternalChange(true);
+    if (m_vault->contains(m_fileUrl)) {
+        reloadFromDisk();
+    } else {
+        const QUrl destination = m_vault->relocatedNote(m_fileUrl);
+        if (destination.isEmpty()) reportExternalChange(true);
+        else if (m_vault->contains(destination)) open(destination);
+        else clearTrashedNote();
+    }
 }
 
 void Backend::save() {
@@ -853,7 +892,7 @@ void Backend::setStatus(const QString &status) {
     emit statusChanged();
 }
 
-void Backend::saveTo(const QUrl &url) {
+void Backend::saveTo(const QUrl &url, bool automatic) {
     if (m_vault->syncing()) { setStatus("Wait for sync to finish before saving."); emit saveFailed(); return; }
     if (!url.isLocalFile()) {
         setStatus(QStringLiteral("Only local files can be saved."));
@@ -861,7 +900,37 @@ void Backend::saveTo(const QUrl &url) {
         return;
     }
 
-    const QString targetName = QFileInfo(url.toLocalFile()).fileName();
+    const QFileInfo target(url.toLocalFile());
+    const QString targetName = target.fileName();
+    std::unique_ptr<QLockFile> vaultLock;
+    if (!m_vault->relativeNotePath(url).isEmpty()) {
+        vaultLock = std::make_unique<QLockFile>(m_vault->writeLockPath());
+        vaultLock->setStaleLockTime(0);
+        if (!vaultLock->tryLock()) {
+            if (automatic) scheduleAutoSave();
+            else { setStatus("The vault is busy. Try saving again shortly."); emit saveFailed(); }
+            return;
+        }
+        if (target.isSymLink() || target.dir().canonicalPath() != target.absolutePath()) {
+            setStatus("The note folder is missing or linked elsewhere. Use Save As to keep your changes.");
+            if (!automatic) emit saveFailed();
+            return;
+        }
+        if (!automatic && !target.exists() && !m_vault->relocatedNote(url).isEmpty()) {
+            setStatus("This note moved. Reopen it from the library or use Save As.");
+            emit saveFailed();
+            return;
+        }
+    }
+    if (automatic && !diskMatchesKnownContents()) {
+        // A competing edit or move can arrive before the file watcher runs.
+        if (m_hasKnownFileContents) reportExternalChange(!target.exists());
+        else {
+            suspendAutoSave();
+            if (target.exists()) emit externalChangeDetected(false, m_modified);
+        }
+        return;
+    }
     QSaveFile file(url.toLocalFile());
     // Without a temporary file beside it, as in a folder only the file itself
     // may be written in, write the file in place rather than fail.
@@ -898,6 +967,7 @@ void Backend::saveTo(const QUrl &url) {
     setModified(false);
     setStatus(QString());
     clearRecovery();
+    vaultLock.reset();
     emit saveSucceeded();
 }
 
@@ -926,24 +996,7 @@ void Backend::autoSave() {
     if (!m_modified || !m_fileUrl.isLocalFile() || m_autoSaveSuspended || m_autoSaveHeld)
         return;
 
-    // Never write over a version we have not seen. The watcher normally
-    // catches outside edits first, but it can miss some (or fire late), so
-    // check the file itself right before replacing it.
-    const bool exists = QFileInfo::exists(m_fileUrl.toLocalFile());
-    if (!m_hasKnownFileContents) {
-        // A removed file, a new one not yet saved, or a recovered draft whose
-        // file was gone waits for an explicit save rather than being created.
-        suspendAutoSave();
-        if (exists)
-            emit externalChangeDetected(false, m_modified);
-        return;
-    }
-    if (!diskMatchesKnownContents()) {
-        reportExternalChange(!exists);
-        return;
-    }
-
-    saveTo(m_fileUrl);
+    saveTo(m_fileUrl, true);
 }
 
 void Backend::suspendAutoSave() {

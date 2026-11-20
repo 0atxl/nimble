@@ -123,7 +123,7 @@ ApplicationWindow {
 
     NoteLibrary {
         id: library
-        vault: win.vault
+        editorBackend: backend
         ink: win.textColor; muted: win.darkMode ? "#a5a29c" : "#6b6862"; paper: win.pageColor
         scaleFactor: win.textScale
         containerWidth: win.width; containerHeight: win.height

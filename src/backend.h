@@ -77,6 +77,8 @@ public:
     Q_INVOKABLE void open(const QUrl &url);
     void openOrStartFile(const QUrl &url);
     Q_INVOKABLE bool prepareVaultNoteChange(const QUrl &url);
+    Q_INVOKABLE bool moveVaultNote(const QUrl &url, const QString &date);
+    Q_INVOKABLE bool trashVaultNote(const QUrl &url);
     Q_INVOKABLE void reopenSyncedNote();
     Q_INVOKABLE void save();
     Q_INVOKABLE void saveAsDialog();
@@ -131,8 +133,9 @@ private:
     void setFileUrl(const QUrl &url);
     void setModified(bool modified);
     void setStatus(const QString &status);
-    void saveTo(const QUrl &url);
+    void saveTo(const QUrl &url, bool automatic = false);
     bool isCurrentNote(const QUrl &url) const;
+    void clearTrashedNote();
     QUrl suggestedSaveUrl() const;
     QString currentDocumentText() const;
     void setWordCount(int words);
