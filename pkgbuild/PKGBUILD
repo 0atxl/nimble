@@ -3,12 +3,12 @@
 pkgname=nimble
 pkgver=0.1.0
 pkgrel=1
-pkgdesc='Minimal Markdown notes with a calendar'
+pkgdesc='Minimal Markdown notes with calendar and Git sync'
 arch=('x86_64' 'aarch64')
 url='https://github.com/omacom/omawrite'
 license=('MIT' 'OFL-1.1')
 install='omawrite.install'
-depends=('qt6-base' 'qt6-declarative' 'xdg-desktop-portal')
+depends=('qt6-base' 'qt6-declarative' 'xdg-desktop-portal' 'git' 'openssh')
 makedepends=('gcc' 'make' 'qt6-base' 'qt6-declarative')
 source=()
 sha256sums=()

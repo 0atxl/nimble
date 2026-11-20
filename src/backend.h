@@ -76,6 +76,8 @@ public:
     Q_INVOKABLE void openDialog();
     Q_INVOKABLE void open(const QUrl &url);
     void openOrStartFile(const QUrl &url);
+    Q_INVOKABLE bool prepareVaultNoteChange(const QUrl &url);
+    Q_INVOKABLE void reopenSyncedNote();
     Q_INVOKABLE void save();
     Q_INVOKABLE void saveAsDialog();
     Q_INVOKABLE void saveAs(const QUrl &url);
@@ -130,6 +132,7 @@ private:
     void setModified(bool modified);
     void setStatus(const QString &status);
     void saveTo(const QUrl &url);
+    bool isCurrentNote(const QUrl &url) const;
     QUrl suggestedSaveUrl() const;
     QString currentDocumentText() const;
     void setWordCount(int words);

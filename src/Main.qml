@@ -22,6 +22,7 @@ ApplicationWindow {
     property string pendingNoteTitle: ""
     property url pendingFolder
     property bool showStatus: false
+    property bool syncingOpenNote: false
     Timer { id: statusExpiry; interval: 3500; onTriggered: win.showStatus = false }
     Settings { id: preferences; property bool focusMode: false }
 
@@ -59,6 +60,7 @@ ApplicationWindow {
     color: pageColor
 
     onClosing: function(close) {
+        if (vault.syncing) { close.accepted = false; library.open(); return; }
         if (closeConfirmed || !backend.modified)
             return;
 
@@ -69,6 +71,7 @@ ApplicationWindow {
     }
 
     function requestOpen(url) {
+        if (vault.syncing) return;
         library.close();
         if (!backend.modified) {
             backend.open(url);
@@ -96,9 +99,26 @@ ApplicationWindow {
     }
 
     function requestCreate(date, title) {
+        if (vault.syncing) return;
         pendingNoteDate = date; pendingNoteTitle = title; pendingAction = "create";
         if (backend.modified) { library.close(); unsavedChangesDialog.open(); }
         else completePendingAction();
+    }
+
+    function startSync() {
+        if (vault.syncing) return;
+        const openVaultNote = vault.contains(backend.fileUrl);
+        if (openVaultNote) {
+            if (!backend.prepareVaultNoteChange(backend.fileUrl)) return;
+        } else if (backend.modified) {
+            // An unnamed draft needs a location before the sync can begin.
+            backend.save();
+            if (backend.modified) return;
+        }
+        backend.holdAutoSave(true);
+        syncingOpenNote = openVaultNote;
+        vault.sync();
+        if (!vault.syncing) backend.holdAutoSave(false);
     }
 
     NoteLibrary {
@@ -109,12 +129,21 @@ ApplicationWindow {
         containerWidth: win.width; containerHeight: win.height
         onNoteRequested: function(url) { win.requestOpen(url); }
         onCreateRequested: function(date, title) { win.requestCreate(date, title); }
+        onSyncRequested: win.startSync()
         onFolderRequested: function(folder) {
             win.pendingFolder = folder; win.pendingAction = "folder";
             if (backend.modified) { library.close(); unsavedChangesDialog.open(); }
             else win.completePendingAction();
         }
         onClosed: editor.forceActiveFocus()
+    }
+
+    Connections {
+        target: win.vault
+        function onSyncFinished(success) {
+            if (win.syncingOpenNote) backend.reopenSyncedNote();
+            backend.holdAutoSave(false);
+        }
     }
 
     Shortcut {
@@ -127,6 +156,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Ctrl+Shift+D"
+        enabled: !vault.syncing
         onActivated: { editor.forceActiveFocus(); editor.replaceSelectionWith(vault.today()); }
     }
 
@@ -237,6 +267,7 @@ ApplicationWindow {
 
     Shortcut {
         sequence: "Ctrl+S"
+        enabled: !vault.syncing
         onActivated: backend.save()
     }
 
@@ -293,16 +324,19 @@ ApplicationWindow {
 
     Shortcut {
         sequence: "Ctrl+O"
+        enabled: !vault.syncing
         onActivated: backend.openDialog()
     }
 
     Shortcut {
         sequence: "Ctrl+N"
+        enabled: !vault.syncing
         onActivated: library.openForNewNote()
     }
 
     Shortcut {
         sequence: "Ctrl+Shift+S"
+        enabled: !vault.syncing
         onActivated: backend.saveAsDialog()
     }
 
@@ -375,6 +409,7 @@ ApplicationWindow {
         function onStatusChanged() { win.showStatus = true; statusExpiry.restart(); }
 
         function onExternalChangeDetected(deleted, locallyModified) {
+            if (vault.syncing) return;
             externalChangeDialog.deleted = deleted;
             externalChangeDialog.locallyModified = locallyModified;
             externalChangeDialog.open();
@@ -685,6 +720,7 @@ ApplicationWindow {
 
             TextEdit {
                 id: editor
+                readOnly: vault.syncing
                 objectName: "sourceEditor"
                 x: Math.round((editorFlick.width - width) / 2)
                 // The resting position counts from the window's top edge, so
@@ -1095,6 +1131,7 @@ ApplicationWindow {
         Row {
             id: footerStatus
             visible: !win.focusMode
+            enabled: !vault.syncing
             anchors.left: parent.left
             anchors.bottom: parent.bottom
             anchors.leftMargin: 12

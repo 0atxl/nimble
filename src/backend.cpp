@@ -336,6 +336,26 @@ void Backend::open(const QUrl &url) {
     }
 }
 
+bool Backend::isCurrentNote(const QUrl &url) const {
+    if (url == m_fileUrl) return true;
+    return url.isLocalFile() && m_fileUrl.isLocalFile()
+        && QFileInfo(m_fileUrl.toLocalFile()).canonicalFilePath() == url.toLocalFile();
+}
+
+bool Backend::prepareVaultNoteChange(const QUrl &url) {
+    if (!isCurrentNote(url) || !m_modified) return true;
+    autoSave();
+    if (!m_modified) return true;
+    m_vault->report("Save or resolve changes in this note first.");
+    return false;
+}
+
+void Backend::reopenSyncedNote() {
+    if (m_modified) return;
+    if (m_vault->contains(m_fileUrl)) reloadFromDisk();
+    else reportExternalChange(true);
+}
+
 void Backend::save() {
     if (!m_fileUrl.isValid() || m_fileUrl.isEmpty()) {
         saveAsDialog();
@@ -685,7 +705,7 @@ QVariantList Backend::searchMatches(const QString &query) const {
 
 // One edit command, so a single undo takes the whole replacement back.
 void Backend::replaceRange(int start, int end, const QString &text) {
-    if (!m_document)
+    if (!m_document || m_vault->syncing())
         return;
     const int last = m_document->characterCount() - 1;
     QTextCursor cursor(m_document);
@@ -834,6 +854,7 @@ void Backend::setStatus(const QString &status) {
 }
 
 void Backend::saveTo(const QUrl &url) {
+    if (m_vault->syncing()) { setStatus("Wait for sync to finish before saving."); emit saveFailed(); return; }
     if (!url.isLocalFile()) {
         setStatus(QStringLiteral("Only local files can be saved."));
         emit saveFailed();

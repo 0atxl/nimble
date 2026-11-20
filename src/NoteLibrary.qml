@@ -19,6 +19,7 @@ Popup {
     property var markedDates: []
     signal noteRequested(url noteUrl)
     signal createRequested(string date, string title)
+    signal syncRequested()
     signal folderRequested(url folder)
     width: Math.min(760 * scaleFactor, containerWidth - 32)
     height: Math.min(468 * scaleFactor, containerHeight - 40)
@@ -85,7 +86,7 @@ Popup {
                             Accessible.name: "New note title"
                             ink: root.ink; scaleFactor: root.scaleFactor
                             maximumLength: 160
-                            enabled: root.vault.path.length > 0
+                            enabled: !root.vault.syncing && root.vault.path.length > 0
                             onAccepted: createButton.clicked()
                         }
                         QuietButton {
@@ -96,7 +97,7 @@ Popup {
                             Accessible.name: "New note on " + root.selectedDay
                             ink: root.ink; scaleFactor: root.scaleFactor
                             surface: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.07)
-                            enabled: root.vault.path.length > 0
+                            enabled: !root.vault.syncing && root.vault.path.length > 0
                             onClicked: { root.createRequested(root.selectedDay, titleField.text); titleField.clear(); }
                         }
                     }
@@ -132,6 +133,7 @@ Popup {
                         required property var modelData
                         width: noteList.width
                         height: 38 * root.scaleFactor
+                        enabled: !root.vault.syncing
                         leftPadding: 10 * root.scaleFactor
                         rightPadding: 10 * root.scaleFactor
                         Accessible.name: modelData.title
@@ -159,7 +161,7 @@ Popup {
         }
         Label {
             Layout.fillWidth: true
-            visible: text.length > 0
+            visible: text.length > 0 && !syncDialog.visible
             text: root.vault.message
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
@@ -168,7 +170,8 @@ Popup {
         RowLayout {
             Layout.fillWidth: true
             spacing: 4 * root.scaleFactor
-            QuietButton { text: "Folder"; ink: root.muted; scaleFactor: root.scaleFactor; onClicked: folderDialog.open() }
+            QuietButton { text: "Folder"; ink: root.muted; scaleFactor: root.scaleFactor; enabled: !root.vault.syncing; onClicked: folderDialog.open() }
+            QuietButton { text: root.vault.syncing ? "Syncing…" : "Sync"; ink: root.muted; scaleFactor: root.scaleFactor; onClicked: syncDialog.open() }
             Item { Layout.fillWidth: true }
         }
     }
@@ -176,5 +179,56 @@ Popup {
         id: folderDialog
         title: "Notes folder"
         onAccepted: root.folderRequested(selectedFolder)
+    }
+    Popup {
+        id: syncDialog
+        objectName: "syncDialog"
+        width: Math.min(500 * root.scaleFactor, root.width - 24)
+        height: Math.min(280 * root.scaleFactor, root.height - 24)
+        x: (root.width - width) / 2
+        y: (root.height - height) / 2
+        padding: 20 * root.scaleFactor
+        modal: true; focus: true
+        background: Rectangle { color: root.paper; radius: 4; border.color: root.muted }
+        onOpened: remoteField.text = root.vault.remote
+        contentItem: ColumnLayout {
+            spacing: 12 * root.scaleFactor
+            RowLayout {
+                Layout.fillWidth: true
+                Label { text: "Sync"; color: root.ink; font.pixelSize: 14 * root.scaleFactor }
+                Item { Layout.fillWidth: true }
+                QuietButton { text: "×"; ink: root.muted; scaleFactor: root.scaleFactor; Accessible.name: "Close sync"; onClicked: syncDialog.close() }
+            }
+            QuietField {
+                id: remoteField
+                Layout.fillWidth: true
+                placeholderText: "Git remote"
+                ink: root.ink; scaleFactor: root.scaleFactor
+                enabled: !root.vault.syncing
+                Accessible.name: "Private Git remote"
+            }
+            ScrollView {
+                Layout.fillWidth: true; Layout.fillHeight: true
+                TextArea {
+                    text: root.vault.message; readOnly: true; selectByMouse: true
+                    wrapMode: Text.Wrap; color: root.ink; font.pixelSize: 12 * root.scaleFactor
+                    background: null
+                }
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                QuietButton {
+                    text: "Save"; ink: root.ink; scaleFactor: root.scaleFactor
+                    enabled: !root.vault.syncing
+                    onClicked: root.vault.setRemote(remoteField.text)
+                }
+                QuietButton {
+                    text: root.vault.syncing ? "Syncing…" : "Sync"; ink: root.ink; scaleFactor: root.scaleFactor
+                    surface: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.07)
+                    enabled: !root.vault.syncing && remoteField.text.trim().length > 0
+                    onClicked: if (root.vault.setRemote(remoteField.text)) root.syncRequested()
+                }
+            }
+        }
     }
 }
