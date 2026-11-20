@@ -11,6 +11,7 @@
 #include <QUrl>
 #include <QVariantList>
 #include <memory>
+#include "vault.h"
 
 class MarkdownHighlighter;
 class QFont;
@@ -20,6 +21,7 @@ class QLockFile;
 
 class Backend : public QObject {
     Q_OBJECT
+    Q_PROPERTY(Vault* vault READ vault CONSTANT)
     Q_PROPERTY(QUrl fileUrl READ fileUrl NOTIFY fileUrlChanged)
     Q_PROPERTY(QString fileName READ fileName NOTIFY fileUrlChanged)
     Q_PROPERTY(bool modified READ modified NOTIFY modifiedChanged)
@@ -38,6 +40,7 @@ class Backend : public QObject {
 public:
     explicit Backend(QObject *parent = nullptr);
     ~Backend() override;
+    Vault *vault() const { return m_vault; }
 
     void setParentWindow(QWindow *window);
 
@@ -118,6 +121,7 @@ signals:
 
 private:
     friend class OmawriteTest;
+    Vault *m_vault = nullptr;
 
     void loadDocumentText(const QString &text);
     qreal steppedTextZoom(int direction) const;

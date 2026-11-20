@@ -16,7 +16,11 @@ ApplicationWindow {
     visible: true
     font.family: "Geist"
     title: (backend.modified ? "* " : "") + (editor.text.split("\n")[0].replace(/^#+\s*/, "").slice(0, 70) || "Untitled") + " - Nimble"
+    readonly property var vault: backend.vault
     property bool focusMode: preferences.focusMode
+    property string pendingNoteDate: ""
+    property string pendingNoteTitle: ""
+    property url pendingFolder
     property bool showStatus: false
     Timer { id: statusExpiry; interval: 3500; onTriggered: win.showStatus = false }
     Settings { id: preferences; property bool focusMode: false }
@@ -65,6 +69,7 @@ ApplicationWindow {
     }
 
     function requestOpen(url) {
+        library.close();
         if (!backend.modified) {
             backend.open(url);
             return;
@@ -82,13 +87,49 @@ ApplicationWindow {
             close();
         } else if (action === "open") {
             backend.open(pendingOpenUrl);
+        } else if (action === "create") {
+            var url = vault.createNote(pendingNoteDate, pendingNoteTitle);
+            if (url.toString().length) { library.close(); backend.open(url); editor.cursorPosition = editor.length; }
+        } else if (action === "folder") {
+            if (vault.useFolder(pendingFolder)) library.filter();
         }
     }
 
+    function requestCreate(date, title) {
+        pendingNoteDate = date; pendingNoteTitle = title; pendingAction = "create";
+        if (backend.modified) { library.close(); unsavedChangesDialog.open(); }
+        else completePendingAction();
+    }
+
+    NoteLibrary {
+        id: library
+        vault: win.vault
+        ink: win.textColor; muted: win.darkMode ? "#a5a29c" : "#6b6862"; paper: win.pageColor
+        scaleFactor: win.textScale
+        containerWidth: win.width; containerHeight: win.height
+        onNoteRequested: function(url) { win.requestOpen(url); }
+        onCreateRequested: function(date, title) { win.requestCreate(date, title); }
+        onFolderRequested: function(folder) {
+            win.pendingFolder = folder; win.pendingAction = "folder";
+            if (backend.modified) { library.close(); unsavedChangesDialog.open(); }
+            else win.completePendingAction();
+        }
+        onClosed: editor.forceActiveFocus()
+    }
+
+    Shortcut {
+        sequence: "Ctrl+L"
+        onActivated: library.opened ? library.close() : library.open()
+    }
     Shortcut {
         sequence: "Ctrl+Shift+F"
         onActivated: { win.focusMode = !win.focusMode; preferences.focusMode = win.focusMode; }
     }
+    Shortcut {
+        sequence: "Ctrl+Shift+D"
+        onActivated: { editor.forceActiveFocus(); editor.replaceSelectionWith(vault.today()); }
+    }
+
     FontMetrics {
         id: writerFontMetrics
         font.family: backend.editorFont
@@ -257,7 +298,7 @@ ApplicationWindow {
 
     Shortcut {
         sequence: "Ctrl+N"
-        onActivated: backend.newWindow()
+        onActivated: library.openForNewNote()
     }
 
     Shortcut {
@@ -1062,7 +1103,15 @@ ApplicationWindow {
             opacity: 0.55
 
             FooterIconButton {
+                iconName: "open"
+                iconColor: win.mutedColor
+                tooltip: "Notes & calendar · Ctrl+L"
+                onClicked: library.open()
+            }
+
+            FooterIconButton {
                 objectName: "saveButton"
+                visible: false
                 iconName: "save"
                 iconColor: win.mutedColor
                 tooltip: "Save"
@@ -1071,6 +1120,7 @@ ApplicationWindow {
 
             FooterIconButton {
                 objectName: "openButton"
+                visible: false
                 iconName: "open"
                 iconColor: win.mutedColor
                 tooltip: "Open"

@@ -3,7 +3,7 @@
 pkgname=nimble
 pkgver=0.1.0
 pkgrel=1
-pkgdesc='Minimal Markdown writing app'
+pkgdesc='Minimal Markdown notes with a calendar'
 arch=('x86_64' 'aarch64')
 url='https://github.com/omacom/omawrite'
 license=('MIT' 'OFL-1.1')

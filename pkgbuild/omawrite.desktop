@@ -2,7 +2,7 @@
 Type=Application
 Name=Nimble
 GenericName=Markdown Writer
-Comment=Minimal Markdown writing app
+Comment=Minimal notes with a calendar
 Exec=nimble %f
 Icon=nimble
 Terminal=false

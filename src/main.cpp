@@ -9,6 +9,9 @@
 #include <QUrl>
 #include <QWindow>
 #include <QFile>
+#include <QDir>
+#include <QSettings>
+#include <QStandardPaths>
 
 #include "backend.h"
 #include "cli.h"
@@ -93,8 +96,19 @@ int main(int argc, char *argv[]) {
     backend.setParentWindow(qobject_cast<QWindow *>(engine.rootObjects().constFirst()));
 
     const QStringList args = app.arguments();
+    const QString defaultVault = qEnvironmentVariable("NIMBLE_DEFAULT_VAULT", QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath("Nimble"));
+    const QString vaultPath = qEnvironmentVariable("NIMBLE_VAULT", QSettings().value("vaultPath", defaultVault).toString());
+    backend.vault()->useFolder(QUrl::fromLocalFile(vaultPath));
     if (args.size() > 1)
         backend.openOrStartFile(QUrl::fromLocalFile(args.at(1)));
+    else if (!backend.modified()) {
+        const QUrl last(QSettings().value("lastNote").toUrl());
+        if (backend.vault()->contains(last)) backend.open(last);
+        else if (!backend.vault()->notes().isEmpty()) backend.open(backend.vault()->notes().first().toMap().value("url").toUrl());
+    }
+    QObject::connect(&backend, &Backend::fileUrlChanged, &app, [&backend] {
+        if (backend.vault()->contains(backend.fileUrl())) QSettings().setValue("lastNote", backend.fileUrl());
+    });
 
     return app.exec();
 }
