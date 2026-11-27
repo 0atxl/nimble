@@ -1,5 +1,6 @@
 /build/
 /build-tests/
+/data/
 /pkg/
 /pkgbuild/pkg/
 /pkgbuild/src/
