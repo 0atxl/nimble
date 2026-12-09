@@ -29,7 +29,7 @@ ApplicationWindow {
     readonly property bool darkMode: backend.darkMode
     readonly property color pageColor: backend.themeBackground
     readonly property color textColor: backend.themeForeground
-    readonly property color mutedColor: darkMode ? "#909191" : "#6b6d70"
+    readonly property color mutedColor: Qt.tint(pageColor, Qt.rgba(textColor.r, textColor.g, textColor.b, 0.66))
     readonly property color selectionFill: backend.themeSelection
     readonly property color selectionTextColor: backend.themeSelectionForeground
     // The desktop's text size knob (GNOME's text-scaling-factor, which
@@ -454,6 +454,7 @@ ApplicationWindow {
         textScale: win.textScale
         textColor: win.textColor
         strongTextColor: win.textColor
+        pageColor: win.pageColor
         activeButtonColor: backend.themeAccent
         containerWidth: win.width
         containerHeight: win.height
@@ -481,10 +482,12 @@ ApplicationWindow {
 
     ExternalChangeDialog {
         id: externalChangeDialog
+        objectName: "externalChangeDialog"
         darkMode: win.darkMode
         textScale: win.textScale
         textColor: win.textColor
         strongTextColor: win.textColor
+        pageColor: win.pageColor
         activeButtonColor: backend.themeAccent
         containerWidth: win.width
         containerHeight: win.height
@@ -495,9 +498,11 @@ ApplicationWindow {
 
     ShortcutsDialog {
         id: shortcutsDialog
+        strongTextColor: win.textColor
         darkMode: win.darkMode
         textScale: win.textScale
         textColor: win.textColor
+        pageColor: win.pageColor
         activeButtonColor: backend.themeAccent
         containerWidth: win.width
         containerHeight: win.height
@@ -1142,48 +1147,50 @@ ApplicationWindow {
             }
         }
 
+        component WritingFooterButton: FooterIconButton {
+            textScale: win.textScale
+            iconColor: win.mutedColor
+            tooltipBackground: backend.themePanelBackground
+            tooltipForeground: win.textColor
+        }
+
         Row {
             id: footerStatus
             visible: !win.focusMode
             enabled: !vault.syncing
             anchors.left: parent.left
             anchors.bottom: parent.bottom
-            anchors.leftMargin: 12
-            anchors.bottomMargin: 10
-            spacing: 12
-            opacity: 0.55
+            anchors.leftMargin: win.scaledSize(6)
+            anchors.bottomMargin: win.scaledSize(4)
+            spacing: 0
 
-            FooterIconButton {
+            WritingFooterButton {
                 iconName: "open"
-                iconColor: win.mutedColor
                 tooltip: "Notes & calendar · Ctrl+L"
                 onClicked: library.open()
             }
 
-            FooterIconButton {
+            WritingFooterButton {
                 objectName: "saveButton"
                 visible: false
                 iconName: "save"
-                iconColor: win.mutedColor
                 tooltip: "Save"
                 onClicked: backend.save()
             }
 
-            FooterIconButton {
+            WritingFooterButton {
                 objectName: "openButton"
                 visible: false
                 iconName: "open"
-                iconColor: win.mutedColor
                 tooltip: "Open"
                 onClicked: backend.openDialog()
             }
 
-            FooterIconButton {
+            WritingFooterButton {
                 id: fontButton
                 objectName: "fontButton"
                 iconName: "font"
-                iconColor: win.mutedColor
-                tooltip: "Font"
+                tooltip: fontPicker.visible ? "" : "Font"
                 onClicked: fontPicker.opened ? fontPicker.close() : fontPicker.open()
             }
 
@@ -1194,7 +1201,11 @@ ApplicationWindow {
                 font.pixelSize: win.scaledSize(11)
                 visible: text !== "" && win.showStatus
                 elide: Text.ElideRight
-                width: Math.min(360, win.width / 3)
+                anchors.verticalCenter: fontButton.verticalCenter
+                leftPadding: win.scaledSize(6)
+                width: Math.max(0, Math.min(win.scaledSize(360),
+                    (wordCountLabel.visible ? wordCountLabel.x : win.width)
+                    - footerStatus.x - fontButton.x - fontButton.width - win.scaledSize(6)))
                 height: win.scaledSize(16)
                 verticalAlignment: Text.AlignVCenter
             }
@@ -1208,27 +1219,28 @@ ApplicationWindow {
             parent: fontButton
             x: -8
             y: -height - 10
-            width: win.scaledSize(320)
+            margins: 8
+            width: Math.min(win.scaledSize(320), win.width - 16)
             maximumHeight: Math.min(win.scaledSize(440), win.height - 80)
             fonts: backend.availableFonts
             currentFont: backend.editorFont
             defaultFont: "Geist Mono"
-            darkMode: win.darkMode
             textScale: win.textScale
             textColor: win.textColor
             mutedColor: win.mutedColor
+            panelColor: backend.themePanelBackground
             highlightColor: backend.themeAccent
             onFontChosen: function(family) { backend.editorFont = family; }
             onClosed: editor.forceActiveFocus()
         }
 
         Label {
+            id: wordCountLabel
             anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.rightMargin: 12
-            anchors.bottomMargin: 10
+            anchors.verticalCenter: footerStatus.verticalCenter
+            anchors.rightMargin: win.scaledSize(12)
             text: backend.wordCount + (backend.wordCount === 1 ? " Word" : " Words")
-            visible: !win.focusMode
+            visible: !win.focusMode && x >= footerStatus.x + fontButton.x + fontButton.width + win.scaledSize(6)
             color: win.mutedColor
             opacity: 0.75
             font.family: "Geist Mono"
@@ -1237,6 +1249,8 @@ ApplicationWindow {
 
 
         Pane {
+            objectName: "findBar"
+            Material.foreground: win.textColor
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
@@ -1259,7 +1273,7 @@ ApplicationWindow {
 
             background: Rectangle {
                 radius: 9
-                color: win.darkMode ? "#22221f" : "#fffef2"
+                color: backend.themePanelBackground
             }
 
             RowLayout {
@@ -1336,7 +1350,7 @@ ApplicationWindow {
                     text: win.searchMatches.length === 0
                         ? "0/0"
                         : (win.searchMatchIndex + 1) + "/" + win.searchMatches.length
-                    color: win.darkMode ? win.textColor : "#62635f"
+                    color: win.textColor
                     font.pixelSize: win.scaledSize(16)
                 }
 
@@ -1387,24 +1401,25 @@ ApplicationWindow {
                 Rectangle {
                     Layout.preferredWidth: 1
                     Layout.preferredHeight: 34
-                    color: win.darkMode ? "#6f6f62" : "#d5d56e"
+                    color: win.textColor
+                    opacity: 0.24
                 }
 
                 SearchIconButton {
                     iconName: "up"
-                    iconColor: win.darkMode ? win.textColor : "#62635f"
+                    iconColor: win.textColor
                     onClicked: win.moveSearch(-1)
                 }
 
                 SearchIconButton {
                     iconName: "down"
-                    iconColor: win.darkMode ? win.textColor : "#62635f"
+                    iconColor: win.textColor
                     onClicked: win.moveSearch(1)
                 }
 
                 SearchIconButton {
                     iconName: "close"
-                    iconColor: win.darkMode ? win.textColor : "#62635f"
+                    iconColor: win.textColor
                     onClicked: win.closeSearch()
                 }
             }

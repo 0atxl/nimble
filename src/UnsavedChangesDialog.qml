@@ -6,6 +6,7 @@ Dialog {
 
     property string fileName: "Untitled.md"
     property bool darkMode: true
+    property color pageColor: darkMode ? "#101010" : "#ffffff"
     property color textColor: darkMode ? "#d0d0d0" : "#42464c"
     property color strongTextColor: darkMode ? "#eeeeee" : "#222324"
     property color activeButtonColor: "#428bca"
@@ -45,6 +46,8 @@ Dialog {
         enabled: root.opened
         onActivated: saveButton.clicked()
     }
+
+    Overlay.modal: Rectangle { color: Qt.rgba(root.pageColor.r, root.pageColor.g, root.pageColor.b, 0.8) }
 
     background: Rectangle {
         color: root.darkMode ? "#1a1a1a" : "#ffffff"
