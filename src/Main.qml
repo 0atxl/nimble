@@ -92,7 +92,10 @@ ApplicationWindow {
             backend.open(pendingOpenUrl);
         } else if (action === "create") {
             var url = vault.createNote(pendingNoteDate, pendingNoteTitle);
-            if (url.toString().length) { library.close(); backend.open(url); editor.cursorPosition = editor.length; }
+            if (url.toString().length && backend.open(url)) {
+                library.close();
+                editor.cursorPosition = editor.length;
+            }
         } else if (action === "folder") {
             if (vault.useFolder(pendingFolder)) library.filter();
         }
@@ -381,6 +384,13 @@ ApplicationWindow {
     Connections {
         target: backend
 
+        function onDocumentLoaded() {
+            if (win.searchOpen) {
+                win.searchMatchIndex = -1;
+                win.updateSearch(false);
+            }
+        }
+
         function onOpenDialogRequested() {
             openFileDialog.open();
         }
@@ -454,7 +464,11 @@ ApplicationWindow {
         onClosed: backend.holdAutoSave(false)
 
         onDiscardRequested: {
-            backend.discardRecovery();
+            // A successful open clears the old draft once the replacement is loaded.
+            if (win.pendingAction === "open" || win.pendingAction === "create")
+                backend.suspendAutoSave();
+            else
+                backend.discardRecovery();
             win.completePendingAction();
         }
 

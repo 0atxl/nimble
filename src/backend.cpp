@@ -299,25 +299,23 @@ void Backend::openDialog() {
     emit openDialogRequested();
 }
 
-void Backend::open(const QUrl &url) {
+bool Backend::open(const QUrl &url) {
     if (!url.isLocalFile()) {
         setStatus(QStringLiteral("Only local files can be opened."));
-        return;
+        return false;
     }
 
     const QString targetName = QFileInfo(url.toLocalFile()).fileName();
     QFile file(url.toLocalFile());
     if (!file.open(QIODevice::ReadOnly)) {
         setStatus(QStringLiteral("Could not open %1.").arg(targetName));
-        return;
+        return false;
     }
 
-    const QByteArray raw = file.readAll();
-    // Text mode drops carriage returns, matching how the file is compared
-    // and saved later.
-    file.setTextModeEnabled(true);
-    file.seek(0);
-    const QByteArray contents = file.readAll();
+    QByteArray contents;
+    bool safeToAutoSave;
+    if (!readDocumentContents(file, contents, safeToAutoSave))
+        return false;
     loadDocumentText(QString::fromUtf8(contents));
     clearRecovery();
     setKnownFileContents(contents, true);
@@ -325,7 +323,7 @@ void Backend::open(const QUrl &url) {
     setFileUrl(url);
     watchCurrentFile();
     setModified(false);
-    if (savesUnchanged(raw)) {
+    if (safeToAutoSave) {
         setStatus(QString());
     } else {
         // Saving writes UTF-8 with plain line endings, which would change
@@ -334,6 +332,7 @@ void Backend::open(const QUrl &url) {
         setStatus(QStringLiteral("Opened %1. Auto-save is off to keep its encoding and line endings.")
                       .arg(fileName()));
     }
+    return true;
 }
 
 bool Backend::isCurrentNote(const QUrl &url) const {
@@ -457,22 +456,30 @@ void Backend::reloadFromDisk() {
 }
 
 void Backend::keepExternalVersion() {
+    // Keep the editor copy recoverable even if the new disk version cannot be read.
+    setModified(true);
+    scheduleRecovery();
     QFile file(m_fileUrl.toLocalFile());
     if (file.open(QIODevice::ReadOnly)) {
-        const QByteArray raw = file.readAll();
-        file.setTextModeEnabled(true);
-        file.seek(0);
-        setKnownFileContents(file.readAll(), true);
+        QByteArray contents;
+        bool safeToAutoSave;
+        if (!readDocumentContents(file, contents, safeToAutoSave)) {
+            suspendAutoSave();
+            return;
+        }
+        setKnownFileContents(contents, true);
         // Keeping our text over an edited file is a deliberate choice to
         // overwrite it, so auto-save may resume, unless saving would change
         // the file's encoding or line endings. A removed file stays removed
         // until the writer saves it again.
-        m_autoSaveSuspended = !savesUnchanged(raw);
+        m_autoSaveSuspended = !safeToAutoSave;
+    } else if (QFileInfo::exists(file.fileName())) {
+        suspendAutoSave();
+        setStatus(QStringLiteral("Could not open %1.").arg(fileName()));
+        return;
     } else {
         setKnownFileContents(QByteArray(), false);
     }
-    setModified(true);
-    scheduleRecovery();
     scheduleAutoSave();
     watchCurrentFile();
     setStatus(QStringLiteral("Kept your version"));
@@ -866,6 +873,7 @@ void Backend::loadDocumentText(const QString &text) {
     m_wordCountStale = true;
     m_wordCountAgain = false;
     setWordCount(countWords(text));
+    emit documentLoaded();
 }
 
 void Backend::setFileUrl(const QUrl &url) {
@@ -1012,7 +1020,8 @@ bool Backend::diskMatchesKnownContents() const {
         return false;
     QFile file(m_fileUrl.toLocalFile());
     return file.open(QIODevice::ReadOnly | QIODevice::Text)
-        && file.readAll() == m_lastKnownFileContents;
+        && file.readAll() == m_lastKnownFileContents
+        && file.error() == QFileDevice::NoError;
 }
 
 void Backend::reportExternalChange(bool deleted) {
@@ -1024,10 +1033,19 @@ void Backend::reportExternalChange(bool deleted) {
     emit externalChangeDetected(deleted, m_modified);
 }
 
-// Saving writes UTF-8 with plain line endings; anything else on disk would be
-// rewritten by it.
-bool Backend::savesUnchanged(const QByteArray &raw) {
-    return !raw.contains('\r') && QString::fromUtf8(raw).toUtf8() == raw;
+bool Backend::readDocumentContents(QFile &file, QByteArray &contents, bool &safeToAutoSave) {
+    contents = file.readAll();
+    if (file.error() != QFileDevice::NoError) {
+        setStatus(QStringLiteral("Could not read %1: %2")
+                      .arg(QFileInfo(file.fileName()).fileName(), file.errorString()));
+        return false;
+    }
+    // Match Qt text-mode reads while checking the original bytes before autosave.
+    const bool hasCarriageReturns = contents.contains('\r');
+    safeToAutoSave = !hasCarriageReturns && QString::fromUtf8(contents).toUtf8() == contents;
+    if (hasCarriageReturns)
+        contents.replace("\r", "");
+    return true;
 }
 
 void Backend::setKnownFileContents(const QByteArray &contents, bool known) {
@@ -1058,9 +1076,14 @@ void Backend::restoreRecovery() {
     QFile file(m_recoveryPath);
     if (!file.open(QIODevice::ReadOnly))
         return;
-    const QJsonDocument json = QJsonDocument::fromJson(file.readAll());
+    const QByteArray snapshot = file.readAll();
+    if (file.error() != QFileDevice::NoError) {
+        setStatus(QStringLiteral("Could not read the recovery draft."));
+        return;
+    }
+    const QJsonDocument json = QJsonDocument::fromJson(snapshot);
     if (!json.isObject() || !json.object().contains(QStringLiteral("text"))) {
-        // Unreadable now means unreadable every launch; do not keep claiming it.
+        // The complete snapshot is malformed, so it cannot be restored.
         file.remove();
         return;
     }
@@ -1069,7 +1092,8 @@ void Backend::restoreRecovery() {
     const QUrl recoveredUrl(recovery.value(QStringLiteral("fileUrl")).toString());
     QFile diskFile(recoveredUrl.toLocalFile());
     if (recoveredUrl.isLocalFile() && diskFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        setKnownFileContents(diskFile.readAll(), true);
+        const QByteArray contents = diskFile.readAll();
+        setKnownFileContents(contents, diskFile.error() == QFileDevice::NoError);
     } else {
         setKnownFileContents(QByteArray(), false);
     }

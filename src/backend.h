@@ -14,6 +14,7 @@
 #include "vault.h"
 
 class MarkdownHighlighter;
+class QFile;
 class QFont;
 class QTextDocument;
 class QWindow;
@@ -74,7 +75,7 @@ public:
 
     Q_INVOKABLE void attachDocument(QObject *textDocument);
     Q_INVOKABLE void openDialog();
-    Q_INVOKABLE void open(const QUrl &url);
+    Q_INVOKABLE bool open(const QUrl &url);
     void openOrStartFile(const QUrl &url);
     Q_INVOKABLE bool prepareVaultNoteChange(const QUrl &url);
     Q_INVOKABLE bool moveVaultNote(const QUrl &url, const QString &date);
@@ -89,6 +90,7 @@ public:
     Q_INVOKABLE void increaseTextSize();
     Q_INVOKABLE void decreaseTextSize();
     Q_INVOKABLE void resetTextSize();
+    Q_INVOKABLE void suspendAutoSave();
     Q_INVOKABLE void holdAutoSave(bool held);
     Q_INVOKABLE void printDocument();
     Q_INVOKABLE void copyAsHtml();
@@ -109,6 +111,7 @@ public:
     Q_INVOKABLE void documentFontChanged();
 
 signals:
+    void documentLoaded();
     void fileUrlChanged();
     void modifiedChanged();
     void statusChanged();
@@ -147,12 +150,11 @@ private:
     void writeRecovery();
     void scheduleAutoSave();
     void autoSave();
-    void suspendAutoSave();
     void restoreRecovery();
     void clearRecovery();
     bool diskMatchesKnownContents() const;
     void reportExternalChange(bool deleted);
-    static bool savesUnchanged(const QByteArray &raw);
+    bool readDocumentContents(QFile &file, QByteArray &contents, bool &safeToAutoSave);
     void setKnownFileContents(const QByteArray &contents, bool known);
     void unwatchFiles();
     void watchCurrentFile();

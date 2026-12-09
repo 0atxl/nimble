@@ -346,11 +346,18 @@ void MarkdownHighlighter::highlightSearch(const QString &text) {
 
     for (const int from : findMatches(text, m_searchQuery)) {
         const int documentStart = currentBlock().position() + from;
-        QTextCharFormat format = this->format(from);
-        format.setBackground(documentStart == m_currentMatchStart
-                                 ? m_currentSearchFormat.background()
-                                 : m_searchFormat.background());
-        setFormat(from, m_searchQuery.length(), format);
+        const QBrush background = documentStart == m_currentMatchStart
+            ? m_currentSearchFormat.background() : m_searchFormat.background();
+        const int end = from + m_searchQuery.length();
+        for (int start = from; start < end;) {
+            QTextCharFormat original = format(start);
+            int next = start + 1;
+            while (next < end && format(next) == original)
+                ++next;
+            original.setBackground(background);
+            setFormat(start, next - start, original);
+            start = next;
+        }
     }
 }
 
