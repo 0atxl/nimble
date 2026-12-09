@@ -1,0 +1,6 @@
+#!/usr/bin/env sh
+set -eu
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+if [ ! -x "$ROOT/build/nimble" ]; then "$ROOT/bin/build"; fi
+export NIMBLE_DEFAULT_VAULT="${NIMBLE_DEFAULT_VAULT:-$ROOT/data/vault}"
+exec "$ROOT/build/nimble" "$@"

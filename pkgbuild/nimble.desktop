@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Nimble
+GenericName=Markdown Writer
+Comment=Minimal notes with calendar and sync
+Exec=nimble %f
+Icon=nimble
+Terminal=false
+Categories=Office;WordProcessor;TextEditor;
+MimeType=text/markdown;text/x-markdown;text/plain;
+Keywords=markdown;write;notes;text;editor;
+StartupWMClass=nimble
